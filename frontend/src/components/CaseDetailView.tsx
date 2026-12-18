@@ -7,11 +7,13 @@ import {
   formatStatusLabel,
 } from "../utils/format";
 import { ExtractedFieldsPanel } from "./ExtractedFieldsPanel";
+import { DraftingPanel } from "./DraftingPanel";
 
 interface CaseDetailViewProps {
   caseDetail: CaseDetail;
   users: User[];
   activeActorId: string;
+  canDraft: boolean;
   busy: boolean;
   onUpdateCase: (payload: {
     owner_id?: string;
@@ -27,11 +29,23 @@ interface CaseDetailViewProps {
     itemId: string,
     nextStatus: "missing" | "satisfied" | "waived"
   ) => Promise<void>;
+  onCreateDraft: (submissionType: "preauth_request" | "discharge_request") => Promise<void>;
+  onUpdateSubmission: (
+    submissionId: string,
+    payload: { draft_text?: string; approve?: boolean; mark_sent?: boolean }
+  ) => Promise<void>;
+  onCreateQuery: (queryText: string) => Promise<void>;
+  onDraftQueryReply: (queryId: string) => Promise<void>;
+  onUpdateQuery: (
+    queryId: string,
+    payload: { draft_reply?: string; approve?: boolean; mark_sent?: boolean }
+  ) => Promise<void>;
 }
 
 export function CaseDetailView({
   caseDetail,
   users,
+  canDraft,
   busy,
   onUpdateCase,
   onUploadDocument,
@@ -40,6 +54,11 @@ export function CaseDetailView({
   onRerunChecks,
   onUpdateExtractedField,
   onToggleChecklistItem,
+  onCreateDraft,
+  onUpdateSubmission,
+  onCreateQuery,
+  onDraftQueryReply,
+  onUpdateQuery,
 }: CaseDetailViewProps) {
   const [nextStatus, setNextStatus] = useState<string>(
     caseDetail.allowed_next_statuses[0] ?? ""
@@ -355,6 +374,18 @@ export function CaseDetailView({
         busy={busy}
         onOpenSourcePage={(docId, pageNumber) => onOpenDocument(docId, pageNumber)}
         onUpdateField={onUpdateExtractedField}
+      />
+
+      <DraftingPanel
+        submissions={caseDetail.submissions}
+        queries={caseDetail.insurer_queries}
+        canDraft={canDraft}
+        busy={busy}
+        onCreateDraft={onCreateDraft}
+        onUpdateSubmission={onUpdateSubmission}
+        onCreateQuery={onCreateQuery}
+        onDraftQueryReply={onDraftQueryReply}
+        onUpdateQuery={onUpdateQuery}
       />
     </section>
   );

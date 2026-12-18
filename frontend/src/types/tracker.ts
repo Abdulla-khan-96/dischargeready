@@ -110,6 +110,109 @@ export interface StatusEvent {
   changed_at: string;
 }
 
+export interface Submission {
+  id: string;
+  case_id: string;
+  rule_set_id: string;
+  rule_set_version: string;
+  submission_type: string;
+  status: "draft" | "approved" | "sent";
+  draft_text: string;
+  sources_json: Array<Record<string, unknown>> | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  connector_key: string;
+  external_ref: string | null;
+  sent_at: string | null;
+  created_at: string;
+}
+
+export interface InsurerQuery {
+  id: string;
+  case_id: string;
+  query_text: string;
+  status: "open" | "drafted" | "approved" | "replied";
+  received_at: string;
+  draft_reply: string | null;
+  draft_sources_json: Array<Record<string, unknown>> | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  replied_at: string | null;
+}
+
+export interface DemoAccount {
+  email: string;
+  name: string;
+  role: string;
+  hospital_code: string;
+}
+
+export interface AuthSession {
+  access_token: string;
+  token_type: string;
+  expires_in_seconds: number;
+  user: User;
+}
+
+export interface AuditEvent {
+  id: string;
+  hospital_id: string;
+  actor_id: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  metadata_json: Record<string, unknown>;
+  occurred_at: string;
+}
+
+export interface RuleSet {
+  id: string;
+  hospital_id: string;
+  insurer_name: string;
+  procedure_code: string;
+  procedure_name: string;
+  version: string;
+  is_synthetic: boolean;
+  is_active: boolean;
+  connector_key: string;
+  rules_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface Hospital {
+  id: string;
+  name: string;
+  code: string;
+  config_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface DelayReport {
+  generated_at: string;
+  total_cases: number;
+  open_cases: number;
+  overdue_cases: number;
+  open_queries: number;
+  avg_discharge_to_submission_minutes: number | null;
+  stage_durations: Array<{
+    stage: string;
+    sample_count: number;
+    avg_minutes: number;
+    median_minutes: number;
+  }>;
+  delay_causes: Array<{
+    cause_type: string;
+    label: string;
+    count: number;
+  }>;
+  owner_workload: Array<{
+    owner_id: string;
+    owner_name: string;
+    open_cases: number;
+    overdue_cases: number;
+  }>;
+}
+
 export interface CaseDetail extends CaseSummary {
   rule_set_version: string;
   is_synthetic_rule: boolean;
@@ -117,6 +220,8 @@ export interface CaseDetail extends CaseSummary {
   checklist_items: ChecklistItem[];
   extracted_fields: ExtractedField[];
   findings: RuleFinding[];
+  submissions: Submission[];
+  insurer_queries: InsurerQuery[];
   status_events: StatusEvent[];
 }
 
