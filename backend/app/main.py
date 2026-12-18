@@ -16,20 +16,32 @@ from app.modules.cases.service import (
     get_case_detail_or_none,
     list_cases_for_hospital,
     serialize_case_detail,
+    serialize_extracted_field,
     update_case,
     update_checklist_item,
 )
 from app.modules.documents.service import store_case_document
-from app.modules.rules.service import evaluate_case_checklist
+from app.modules.extraction.service import (
+    apply_staff_field_update,
+    enqueue_document_extraction,
+)
+from app.modules.rules.service import (
+    evaluate_case_checklist,
+    evaluate_extracted_field_findings,
+)
 from app.schemas.tracker import (
+    CaseChecksOut,
     CaseDetailOut,
     CaseSummaryOut,
     ChecklistItemOut,
     CreateCaseIn,
     DocumentOut,
     DocumentUrlOut,
+    ExtractedFieldOut,
+    RuleFindingOut,
     UpdateCaseIn,
     UpdateChecklistItemIn,
+    UpdateExtractedFieldIn,
     UserOut,
 )
 
@@ -55,8 +67,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or get_settings()
     app = FastAPI(
         title="DischargeReady API",
-        version="0.1.0",
-        description="Synthetic cashless pre-authorisation & discharge tracker (Milestone 1).",
+        version="0.2.0",
+        description="Synthetic cashless pre-authorisation & discharge assistant (Milestone 2).",
         lifespan=lifespan,
     )
     app.add_middleware(
@@ -100,7 +112,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         case = get_case_detail_or_none(db, case_id)
         if case is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case not found")
-        return serialize_case_detail(case)
+        return serialize_case_detail(
+            case, confidence_threshold=cfg.extraction_confidence_threshold
+        )
 
     @app.patch("/cases/{case_id}", response_model=CaseDetailOut)
     def patch_case(
@@ -113,7 +127,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             updated = update_case(db, case, payload)
         except ValueError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-        return serialize_case_detail(updated)
+        return serialize_case_detail(
+            updated, confidence_threshold=cfg.extraction_confidence_threshold
+        )
 
     @app.post(
         "/cases/{case_id}/documents",
@@ -153,6 +169,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 uploaded_by=uploader.id,
                 max_upload_bytes=cfg.max_upload_bytes,
             )
+            enqueue_document_extraction(db, case, document)
             db.commit()
             db.refresh(document)
         except ValueError as exc:
@@ -184,14 +201,85 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             expires_in_seconds=cfg.s3_url_expiry_seconds,
         )
 
-    @app.post("/cases/{case_id}/checks", response_model=list[ChecklistItemOut])
-    def run_case_checks(case_id: str, db: Session = Depends(get_db)) -> list[ChecklistItemOut]:
+    @app.post(
+        "/cases/{case_id}/documents/{doc_id}/extract",
+        response_model=DocumentOut,
+        status_code=status.HTTP_202_ACCEPTED,
+    )
+    def request_document_extraction(
+        case_id: str,
+        doc_id: str,
+        db: Session = Depends(get_db),
+    ) -> DocumentOut:
+        case = get_case_detail_or_none(db, case_id)
+        if case is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case not found")
+        doc = db.scalar(
+            select(Document).where(
+                Document.id == doc_id,
+                Document.case_id == case.id,
+                Document.hospital_id == case.hospital_id,
+            )
+        )
+        if doc is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+        enqueue_document_extraction(db, case, doc, force_new=True)
+        db.commit()
+        db.refresh(doc)
+        return DocumentOut.model_validate(doc)
+
+    @app.post("/cases/{case_id}/checks", response_model=CaseChecksOut)
+    def run_case_checks(case_id: str, db: Session = Depends(get_db)) -> CaseChecksOut:
         case = get_case_detail_or_none(db, case_id)
         if case is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case not found")
         items = evaluate_case_checklist(db, case.id)
+        findings = evaluate_extracted_field_findings(
+            case,
+            case.extracted_fields,
+            confidence_threshold_override=cfg.extraction_confidence_threshold,
+        )
         db.commit()
-        return [ChecklistItemOut.model_validate(item) for item in items]
+        return CaseChecksOut(
+            checklist_items=[ChecklistItemOut.model_validate(item) for item in items],
+            findings=[
+                RuleFindingOut(
+                    finding_code=f.finding_code,
+                    severity=f.severity,
+                    category=f.category,
+                    field_name=f.field_name,
+                    message=f.message,
+                    field_ids=f.field_ids,
+                    document_ids=f.document_ids,
+                    is_synthetic_rule=f.is_synthetic_rule,
+                )
+                for f in findings
+            ],
+        )
+
+    @app.patch("/cases/{case_id}/fields/{field_id}", response_model=ExtractedFieldOut)
+    def patch_extracted_field(
+        case_id: str,
+        field_id: str,
+        payload: UpdateExtractedFieldIn,
+        db: Session = Depends(get_db),
+    ) -> ExtractedFieldOut:
+        case = get_case_detail_or_none(db, case_id)
+        if case is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case not found")
+        try:
+            updated_field = apply_staff_field_update(
+                db,
+                case=case,
+                field_id=field_id,
+                payload=payload,
+                confidence_threshold=cfg.extraction_confidence_threshold,
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        return serialize_extracted_field(updated_field)
 
     @app.patch(
         "/cases/{case_id}/checklist-items/{item_id}",

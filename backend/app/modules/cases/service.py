@@ -2,21 +2,34 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import utc_now
-from app.models.entities import Case, ChecklistItem, Patient, RuleSet, StatusEvent, User
+from app.models.entities import (
+    Case,
+    ChecklistItem,
+    ExtractedField,
+    Patient,
+    RuleSet,
+    StatusEvent,
+    User,
+)
 from app.modules.cases.state_machine import (
     ALLOWED_TRANSITIONS,
     compute_case_timers,
     compute_sla_due_at,
     validate_transition,
 )
-from app.modules.rules.service import create_checklist_for_case
+from app.modules.rules.service import (
+    create_checklist_for_case,
+    evaluate_extracted_field_findings,
+)
 from app.schemas.tracker import (
     CaseDetailOut,
     CaseSummaryOut,
     ChecklistItemOut,
     CreateCaseIn,
     DocumentOut,
+    ExtractedFieldOut,
     PatientOut,
+    RuleFindingOut,
     StatusEventOut,
     TimersOut,
     UpdateCaseIn,
@@ -64,12 +77,40 @@ def serialize_case_summary(case: Case) -> CaseSummaryOut:
     )
 
 
-def serialize_case_detail(case: Case) -> CaseDetailOut:
+def serialize_extracted_field(field: ExtractedField) -> ExtractedFieldOut:
+    """Serialize an extracted field with source document metadata."""
+    return ExtractedFieldOut(
+        id=field.id,
+        document_id=field.document_id,
+        document_filename=field.document.filename if field.document else "unknown",
+        document_type=field.document.doc_type if field.document else "unknown",
+        field_name=field.field_name,
+        value=field.value,
+        original_value=field.original_value,
+        page_number=field.page_number,
+        evidence_text=field.evidence_text,
+        confidence=field.confidence,
+        status=field.status,
+        reviewed_by=field.reviewed_by,
+        reviewed_at=field.reviewed_at,
+    )
+
+
+def serialize_case_detail(
+    case: Case,
+    *,
+    confidence_threshold: float | None = None,
+) -> CaseDetailOut:
     summary = serialize_case_summary(case)
     ordered_events = sorted(
         case.status_events,
         key=lambda ev: (ev.changed_at, 0 if ev.from_status is None else 1),
         reverse=True,
+    )
+    findings = evaluate_extracted_field_findings(
+        case,
+        case.extracted_fields,
+        confidence_threshold_override=confidence_threshold,
     )
     return CaseDetailOut(
         **summary.model_dump(),
@@ -77,6 +118,20 @@ def serialize_case_detail(case: Case) -> CaseDetailOut:
         is_synthetic_rule=case.rule_set.is_synthetic,
         documents=[DocumentOut.model_validate(doc) for doc in case.documents],
         checklist_items=[ChecklistItemOut.model_validate(item) for item in case.checklist_items],
+        extracted_fields=[serialize_extracted_field(f) for f in case.extracted_fields],
+        findings=[
+            RuleFindingOut(
+                finding_code=f.finding_code,
+                severity=f.severity,
+                category=f.category,
+                field_name=f.field_name,
+                message=f.message,
+                field_ids=f.field_ids,
+                document_ids=f.document_ids,
+                is_synthetic_rule=f.is_synthetic_rule,
+            )
+            for f in findings
+        ],
         status_events=[
             StatusEventOut(
                 id=ev.id,
@@ -129,6 +184,7 @@ def get_case_detail_or_none(db: Session, case_id: str) -> Case | None:
             selectinload(Case.rule_set),
             selectinload(Case.documents),
             selectinload(Case.checklist_items),
+            selectinload(Case.extracted_fields).selectinload(ExtractedField.document),
             selectinload(Case.status_events).selectinload(StatusEvent.actor),
         )
     )

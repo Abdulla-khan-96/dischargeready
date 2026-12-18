@@ -36,6 +36,9 @@ class DocumentOut(BaseModel):
     sha256: str
     uploaded_by: str
     uploaded_at: datetime
+    extraction_status: str
+    extraction_error: str | None = None
+    extracted_at: datetime | None = None
 
 
 class DocumentUrlOut(BaseModel):
@@ -95,11 +98,45 @@ class CaseSummaryOut(BaseModel):
     allowed_next_statuses: list[str]
 
 
+class ExtractedFieldOut(BaseModel):
+    id: str
+    document_id: str
+    document_filename: str
+    document_type: str
+    field_name: str
+    value: str
+    original_value: str | None = None
+    page_number: int
+    evidence_text: str
+    confidence: float
+    status: str
+    reviewed_by: str | None = None
+    reviewed_at: datetime | None = None
+
+
+class RuleFindingOut(BaseModel):
+    finding_code: str
+    severity: str
+    category: str
+    field_name: str
+    message: str
+    field_ids: list[str]
+    document_ids: list[str]
+    is_synthetic_rule: bool
+
+
+class CaseChecksOut(BaseModel):
+    checklist_items: list[ChecklistItemOut]
+    findings: list[RuleFindingOut]
+
+
 class CaseDetailOut(CaseSummaryOut):
     rule_set_version: str
     is_synthetic_rule: bool
     documents: list[DocumentOut]
     checklist_items: list[ChecklistItemOut]
+    extracted_fields: list[ExtractedFieldOut]
+    findings: list[RuleFindingOut]
     status_events: list[StatusEventOut]
 
 
@@ -123,3 +160,9 @@ class UpdateCaseIn(BaseModel):
 class UpdateChecklistItemIn(BaseModel):
     status: Literal["missing", "satisfied", "waived"]
     actor_id: str
+
+
+class UpdateExtractedFieldIn(BaseModel):
+    value: str = Field(min_length=1, max_length=500)
+    actor_id: str
+    note: str = Field(default="", max_length=500)

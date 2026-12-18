@@ -89,7 +89,9 @@ def test_create_upload_check_and_transition_flow(
     # Re-running /checks preserves manual & doc-backed satisfaction
     checks = client.post(f"/cases/{case_id}/checks")
     assert checks.status_code == 200
-    assert len([i for i in checks.json() if i["status"] == "missing"]) == 6
+    checks_body = checks.json()
+    assert len([i for i in checks_body["checklist_items"] if i["status"] == "missing"]) == 6
+    assert isinstance(checks_body["findings"], list)
 
     # Valid status transition sets discharge_ordered_at and appends status_event
     moved = client.patch(

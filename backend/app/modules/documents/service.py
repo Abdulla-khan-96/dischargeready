@@ -82,6 +82,7 @@ def store_case_document(
         sha256=digest,
         uploaded_by=uploaded_by,
         uploaded_at=utc_now(),
+        extraction_status="pending",
     )
     db.add(document)
     db.flush()

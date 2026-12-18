@@ -20,6 +20,25 @@ SYNTHETIC_RULE_SET_ID = "00000000-0000-0000-0000-000000000101"
 
 SYNTHETIC_RULES_JSON = {
     "label": "SYNTHETIC SAMPLE RULE — Not a real insurer policy",
+    "confidence_threshold": 0.80,
+    "patient_match_fields": {
+        "patient_name": "full_name",
+        "dob": "dob",
+        "insurer_member_id": "insurer_member_id",
+    },
+    "date_order_rules": [
+        ["admission_date", "surgery_date"],
+        ["surgery_date", "discharge_date"],
+    ],
+    "bill_total_rule": {
+        "components": ["subtotal_amount", "pharmacy_amount", "implant_amount"],
+        "total_field": "final_bill_total",
+        "tolerance": "0.01",
+    },
+    "limits": {
+        "final_bill_total_max": "45000.00",
+        "compare_against_preauth": True,
+    },
     "sla_minutes_by_status": {
         "preauth_preparing": 45,
         "preauth_submitted": 60,
