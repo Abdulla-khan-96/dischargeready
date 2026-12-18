@@ -112,6 +112,11 @@ class Case(Base):
     checklist_items: Mapped[list["ChecklistItem"]] = relationship(
         "ChecklistItem", back_populates="case", order_by="ChecklistItem.stage, ChecklistItem.label"
     )
+    extracted_fields: Mapped[list["ExtractedField"]] = relationship(
+        "ExtractedField",
+        back_populates="case",
+        order_by="ExtractedField.field_name, ExtractedField.created_at",
+    )
     status_events: Mapped[list["StatusEvent"]] = relationship(
         "StatusEvent", back_populates="case", order_by="StatusEvent.changed_at.desc()"
     )
@@ -133,6 +138,11 @@ class Document(Base):
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     uploaded_by: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    extraction_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="pending", server_default="pending"
+    )
+    extraction_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    extracted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
@@ -197,11 +207,19 @@ class ExtractedField(Base):
     page_number: Mapped[int] = mapped_column(Integer, nullable=False)
     evidence_text: Mapped[str] = mapped_column(Text, nullable=False)
     confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="extracted", server_default="extracted"
+    )
+    original_value: Mapped[str | None] = mapped_column(Text, nullable=True)
     reviewed_by: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
     )
+
+    case: Mapped[Case] = relationship("Case", back_populates="extracted_fields")
+    document: Mapped[Document] = relationship("Document")
 
 
 class Submission(Base):

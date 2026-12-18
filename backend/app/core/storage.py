@@ -18,6 +18,9 @@ class StorageBackend(Protocol):
     def put_object(self, key: str, data: bytes, content_type: str) -> None:
         """Upload raw bytes to object storage under `key`."""
 
+    def get_object(self, key: str) -> bytes:
+        """Download raw bytes for `key` from object storage."""
+
     def get_presigned_url(self, key: str, filename: str, expires_in: int) -> str:
         """Return a short-lived download URL for `key`."""
 
@@ -71,6 +74,13 @@ class S3StorageBackend:
             ContentType=content_type,
         )
 
+    def get_object(self, key: str) -> bytes:
+        response = self._internal_client.get_object(Bucket=self._bucket, Key=key)
+        body = response["Body"].read()
+        if not isinstance(body, bytes):
+            raise TypeError("Unexpected non-bytes body from object storage")
+        return body
+
     def get_presigned_url(self, key: str, filename: str, expires_in: int) -> str:
         safe_disposition = f'inline; filename="{filename}"'
         url: str = self._public_client.generate_presigned_url(
@@ -96,6 +106,11 @@ class InMemoryStorageBackend:
 
     def put_object(self, key: str, data: bytes, content_type: str) -> None:
         self.objects[key] = (data, content_type)
+
+    def get_object(self, key: str) -> bytes:
+        if key not in self.objects:
+            raise KeyError(f"Object not found: {key}")
+        return self.objects[key][0]
 
     def get_presigned_url(self, key: str, filename: str, expires_in: int) -> str:
         if key not in self.objects:

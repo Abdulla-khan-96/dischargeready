@@ -20,6 +20,12 @@ class Settings:
     s3_url_expiry_seconds: int
     cors_origins: tuple[str, ...]
     max_upload_bytes: int
+    ai_provider: str = "mock"
+    ai_model: str = "gemini-2.5-flash"
+    gemini_api_key: str = ""
+    ai_timeout_seconds: int = 60
+    extraction_confidence_threshold: float = 0.80
+    job_max_attempts: int = 3
 
 
 def get_settings() -> Settings:
@@ -40,4 +46,12 @@ def get_settings() -> Settings:
         s3_url_expiry_seconds=int(os.environ.get("S3_URL_EXPIRY_SECONDS", "300")),
         cors_origins=origins,
         max_upload_bytes=int(os.environ.get("MAX_UPLOAD_BYTES", str(20 * 1024 * 1024))),
+        ai_provider=os.environ.get("AI_PROVIDER", "mock").strip().lower(),
+        ai_model=os.environ.get("AI_MODEL", "gemini-2.5-flash").strip(),
+        gemini_api_key=os.environ.get("GEMINI_API_KEY", "").strip(),
+        ai_timeout_seconds=int(os.environ.get("AI_TIMEOUT_SECONDS", "60")),
+        extraction_confidence_threshold=float(
+            os.environ.get("EXTRACTION_CONFIDENCE_THRESHOLD", "0.80")
+        ),
+        job_max_attempts=int(os.environ.get("JOB_MAX_ATTEMPTS", "3")),
     )

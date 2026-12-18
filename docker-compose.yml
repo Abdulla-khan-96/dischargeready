@@ -43,6 +43,9 @@ services:
       S3_BUCKET: ${S3_BUCKET:-dischargeready-docs}
       S3_REGION: ${S3_REGION:-us-east-1}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_MODEL: ${AI_MODEL:-gemini-2.5-flash}
+      EXTRACTION_CONFIDENCE_THRESHOLD: ${EXTRACTION_CONFIDENCE_THRESHOLD:-0.80}
     command: >
       sh -c "alembic upgrade head && python -m app.seeds.synthetic_data && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     ports:
@@ -66,6 +69,12 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin_dev_only}
       S3_BUCKET: ${S3_BUCKET:-dischargeready-docs}
       S3_REGION: ${S3_REGION:-us-east-1}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_MODEL: ${AI_MODEL:-gemini-2.5-flash}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-60}
+      EXTRACTION_CONFIDENCE_THRESHOLD: ${EXTRACTION_CONFIDENCE_THRESHOLD:-0.80}
+      JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-3}
     command: ["python", "-m", "app.worker.runner"]
     depends_on:
       postgres:

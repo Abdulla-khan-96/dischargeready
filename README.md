@@ -47,7 +47,7 @@ If you are new to Docker, here is how the pieces fit together:
   1. `postgres` — PostgreSQL 16 database.
   2. `minio` — S3-compatible object storage for uploaded PDFs/images.
   3. `api` — FastAPI backend. On startup it runs Alembic migrations (`alembic upgrade head`), loads synthetic cataract cases (`python -m app.seeds.synthetic_data`), and starts `uvicorn` on port `8000`.
-  4. `worker` — Background worker polling the Postgres `jobs` table (ready for Milestone 2 extraction jobs).
+  4. `worker` — Background worker polling the Postgres `jobs` table and running document extraction (`AI_PROVIDER=mock` offline parser by default, or `AI_PROVIDER=gemini` with `GEMINI_API_KEY` set in `.env`).
   5. `frontend` — Builds the TypeScript React app and serves it on port `5173`.
 - **Docker Networking**: Inside `docker-compose.yml`, containers talk to each other by **service name** (`postgres:5432`, `minio:9000`). Your browser on Windows talks to `localhost:5173`, `localhost:8000`, and `localhost:9000`. That is why `.env.example` separates `S3_ENDPOINT_URL=http://minio:9000` (used by the API container) from `S3_PUBLIC_ENDPOINT_URL=http://localhost:9000` (used for short-lived download links opened by your browser).
 - **Volumes (`postgres_data`, `minio_data`)**: Containers are ephemeral, so named volumes keep database rows and uploaded files across restarts.

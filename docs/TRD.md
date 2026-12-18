@@ -25,6 +25,12 @@ Main tables: hospitals, users, patients, cases, documents, extracted_fields, rul
 checklist_items, submissions, insurer_queries, status_events, jobs, audit_events. Every
 business table carries `hospital_id`.
 
+Milestone 2 extraction tracking additions:
+- `documents`: `extraction_status` (`pending`, `processing`, `completed`, `failed`),
+  `extraction_error` (safe summary on failure), `extracted_at`.
+- `extracted_fields`: `status` (`extracted`, `needs_review`, `confirmed`, `corrected`),
+  `original_value` (pre-correction snapshot), `reviewed_at`.
+
 Case states: `admitted`, `preauth_preparing`, `preauth_submitted`, `preauth_decided`,
 `discharge_ordered`, `discharge_preparing`, `discharge_submitted`, `query_open`, `authorised`,
 `denied`, `discharged`. Store a timestamp and actor for every change.
@@ -44,9 +50,10 @@ Case states: `admitted`, `preauth_preparing`, `preauth_submitted`, `preauth_deci
 - `GET /health`
 - `GET /users` (Milestone 1 staff roster for owner assignment and actor selection prior to Milestone 4 auth/RBAC)
 - `POST /cases`, `GET /cases`, `GET /cases/{id}`, `PATCH /cases/{id}` (update owner and/or transition status with `actor_id` and optional note)
-- `POST /cases/{id}/documents`, `GET /cases/{id}/documents/{doc_id}/url` (short-lived file link)
-- `POST /cases/{id}/checks`, `PATCH /cases/{id}/checklist-items/{item_id}` (manual checklist completion)
-- `PATCH /cases/{id}/fields/{field_id}`
+- `POST /cases/{id}/documents`, `GET /cases/{id}/documents/{doc_id}/url` (short-lived file link),
+  `POST /cases/{id}/documents/{doc_id}/extract` (enqueue idempotent extraction retry/re-run)
+- `POST /cases/{id}/checks` (re-evaluates checklist items and deterministic field/rule findings; returns `{checklist_items, findings}`), `PATCH /cases/{id}/checklist-items/{item_id}` (manual checklist completion)
+- `PATCH /cases/{id}/fields/{field_id}` (staff confirm/correct an extracted value; preserves `original_value` and appends an `audit_events` row)
 - `POST /cases/{id}/drafts`
 - `POST /cases/{id}/submissions`
 - `GET /reports/delays`
