@@ -51,6 +51,41 @@ export interface CaseDocument {
   sha256: string;
   uploaded_by: string;
   uploaded_at: string;
+  extraction_status: "pending" | "processing" | "completed" | "failed";
+  extraction_error: string | null;
+  extracted_at: string | null;
+}
+
+export interface ExtractedField {
+  id: string;
+  document_id: string;
+  document_filename: string;
+  document_type: string;
+  field_name: string;
+  value: string;
+  original_value: string | null;
+  page_number: number;
+  evidence_text: string;
+  confidence: number;
+  status: "extracted" | "needs_review" | "confirmed" | "corrected";
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+}
+
+export interface RuleFinding {
+  finding_code: string;
+  severity: "error" | "warning";
+  category: string;
+  field_name: string;
+  message: string;
+  field_ids: string[];
+  document_ids: string[];
+  is_synthetic_rule: boolean;
+}
+
+export interface CaseChecksResult {
+  checklist_items: ChecklistItem[];
+  findings: RuleFinding[];
 }
 
 export interface ChecklistItem {
@@ -80,6 +115,8 @@ export interface CaseDetail extends CaseSummary {
   is_synthetic_rule: boolean;
   documents: CaseDocument[];
   checklist_items: ChecklistItem[];
+  extracted_fields: ExtractedField[];
+  findings: RuleFinding[];
   status_events: StatusEvent[];
 }
 

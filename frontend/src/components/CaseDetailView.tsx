@@ -6,6 +6,7 @@ import {
   formatSlaLabel,
   formatStatusLabel,
 } from "../utils/format";
+import { ExtractedFieldsPanel } from "./ExtractedFieldsPanel";
 
 interface CaseDetailViewProps {
   caseDetail: CaseDetail;
@@ -18,8 +19,10 @@ interface CaseDetailViewProps {
     note?: string;
   }) => Promise<void>;
   onUploadDocument: (docType: string, file: File) => Promise<void>;
-  onOpenDocument: (docId: string) => Promise<void>;
+  onOpenDocument: (docId: string, pageNumber?: number) => Promise<void>;
+  onRetryExtraction: (docId: string) => Promise<void>;
   onRerunChecks: () => Promise<void>;
+  onUpdateExtractedField: (fieldId: string, value: string, note: string) => Promise<void>;
   onToggleChecklistItem: (
     itemId: string,
     nextStatus: "missing" | "satisfied" | "waived"
@@ -33,7 +36,9 @@ export function CaseDetailView({
   onUpdateCase,
   onUploadDocument,
   onOpenDocument,
+  onRetryExtraction,
   onRerunChecks,
+  onUpdateExtractedField,
   onToggleChecklistItem,
 }: CaseDetailViewProps) {
   const [nextStatus, setNextStatus] = useState<string>(
@@ -240,19 +245,48 @@ export function CaseDetailView({
               {caseDetail.documents.map((doc) => (
                 <li key={doc.id} className="doc-row">
                   <div>
-                    <div className="item-label">{doc.filename}</div>
+                    <div className="item-label">
+                      {doc.filename}{" "}
+                      <span
+                        className={`pill ${
+                          doc.extraction_status === "completed"
+                            ? "ok"
+                            : doc.extraction_status === "failed"
+                              ? "danger"
+                              : "info"
+                        }`}
+                      >
+                        {doc.extraction_status}
+                      </span>
+                    </div>
                     <div className="subtext">
                       {doc.doc_type} · {formatBytes(doc.size_bytes)} · SHA-256{" "}
                       <code>{doc.sha256.slice(0, 10)}</code>
                     </div>
+                    {doc.extraction_error && (
+                      <div className="subtext text-danger">{doc.extraction_error}</div>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => void onOpenDocument(doc.id)}
-                  >
-                    Open Link
-                  </button>
+                  <div className="item-actions">
+                    {(doc.extraction_status === "failed" ||
+                      doc.extraction_status === "completed") && (
+                      <button
+                        type="button"
+                        className="btn-link"
+                        disabled={busy}
+                        onClick={() => void onRetryExtraction(doc.id)}
+                      >
+                        Re-extract
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => void onOpenDocument(doc.id)}
+                    >
+                      Open Link
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -313,6 +347,15 @@ export function CaseDetailView({
           </ul>
         </div>
       </div>
+
+      <ExtractedFieldsPanel
+        extractedFields={caseDetail.extracted_fields}
+        findings={caseDetail.findings}
+        isSyntheticRule={caseDetail.is_synthetic_rule}
+        busy={busy}
+        onOpenSourcePage={(docId, pageNumber) => onOpenDocument(docId, pageNumber)}
+        onUpdateField={onUpdateExtractedField}
+      />
     </section>
   );
 }

@@ -6,8 +6,10 @@ import {
   fetchUsers,
   getDocumentUrl,
   rerunChecks,
+  retryDocumentExtraction,
   updateCase,
   updateChecklistItem,
+  updateExtractedField,
   uploadDocument,
 } from "./api/client";
 import { CaseDetailView } from "./components/CaseDetailView";
@@ -86,16 +88,22 @@ export function App() {
     });
   }, [selectedCaseId, loadDetail]);
 
-  // Refresh timers every 30 seconds while dashboard is open
+  // Refresh timers every 30s; poll every 3s while extraction jobs are pending/processing
+  const hasActiveExtraction =
+    selectedCase?.documents.some(
+      (d) => d.extraction_status === "pending" || d.extraction_status === "processing"
+    ) ?? false;
+
   useEffect(() => {
+    const intervalMs = hasActiveExtraction ? 3000 : 30000;
     const timer = window.setInterval(() => {
       void loadBoard();
       if (selectedCaseId) {
         void loadDetail(selectedCaseId);
       }
-    }, 30000);
+    }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [loadBoard, loadDetail, selectedCaseId]);
+  }, [loadBoard, loadDetail, selectedCaseId, hasActiveExtraction]);
 
   async function refreshAll(targetCaseId: string | null) {
     await loadBoard();
@@ -152,14 +160,47 @@ export function App() {
     }
   }
 
-  async function handleOpenDocument(docId: string) {
+  async function handleOpenDocument(docId: string, pageNumber?: number) {
     if (!selectedCase) return;
     setError(null);
     try {
       const { url } = await getDocumentUrl(selectedCase.id, docId);
-      window.open(url, "_blank", "noopener,noreferrer");
+      const targetUrl = pageNumber && pageNumber > 0 ? `${url}#page=${pageNumber}` : url;
+      window.open(targetUrl, "_blank", "noopener,noreferrer");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to get document link");
+    }
+  }
+
+  async function handleRetryExtraction(docId: string) {
+    if (!selectedCase) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await retryDocumentExtraction(selectedCase.id, docId);
+      await refreshAll(selectedCase.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to queue re-extraction");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUpdateExtractedField(fieldId: string, value: string, note: string) {
+    if (!selectedCase || !activeActorId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await updateExtractedField(selectedCase.id, fieldId, {
+        value,
+        actor_id: activeActorId,
+        note,
+      });
+      await refreshAll(selectedCase.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update extracted field");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -203,7 +244,9 @@ export function App() {
       <header className="topbar">
         <div>
           <h1>DischargeReady</h1>
-          <p className="muted">Cashless Pre-Authorisation &amp; Discharge Tracker (Milestone 1)</p>
+          <p className="muted">
+            Cashless Pre-Authorisation &amp; Discharge Assistant (Milestone 2: Extraction)
+          </p>
         </div>
 
         <div className="topbar-actions">
@@ -263,7 +306,9 @@ export function App() {
             onUpdateCase={handleUpdateCase}
             onUploadDocument={handleUploadDocument}
             onOpenDocument={handleOpenDocument}
+            onRetryExtraction={handleRetryExtraction}
             onRerunChecks={handleRerunChecks}
+            onUpdateExtractedField={handleUpdateExtractedField}
             onToggleChecklistItem={handleToggleChecklistItem}
           />
         )}

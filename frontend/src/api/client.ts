@@ -1,9 +1,11 @@
 import type {
+  CaseChecksResult,
   CaseDetail,
   CaseDocument,
   CaseSummary,
   ChecklistItem,
   CreateCasePayload,
+  ExtractedField,
   User,
 } from "../types/tracker";
 
@@ -86,9 +88,27 @@ export function getDocumentUrl(caseId: string, docId: string): Promise<{ url: st
   return requestJson<{ url: string }>(`/cases/${caseId}/documents/${docId}/url`);
 }
 
-export function rerunChecks(caseId: string): Promise<ChecklistItem[]> {
-  return requestJson<ChecklistItem[]>(`/cases/${caseId}/checks`, {
+export function retryDocumentExtraction(caseId: string, docId: string): Promise<CaseDocument> {
+  return requestJson<CaseDocument>(`/cases/${caseId}/documents/${docId}/extract`, {
     method: "POST",
+  });
+}
+
+export function rerunChecks(caseId: string): Promise<CaseChecksResult> {
+  return requestJson<CaseChecksResult>(`/cases/${caseId}/checks`, {
+    method: "POST",
+  });
+}
+
+export function updateExtractedField(
+  caseId: string,
+  fieldId: string,
+  payload: { value: string; actor_id: string; note?: string }
+): Promise<ExtractedField> {
+  return requestJson<ExtractedField>(`/cases/${caseId}/fields/${fieldId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
   });
 }
 
