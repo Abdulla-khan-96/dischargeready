@@ -12,11 +12,13 @@ from app.models.entities import (
     StatusEvent,
     User,
 )
+from app.modules.auth.service import hash_password
 from app.modules.cases.state_machine import compute_sla_due_at
 from app.modules.rules.service import create_checklist_for_case
 
 SYNTHETIC_HOSPITAL_ID = "00000000-0000-0000-0000-000000000001"
 SYNTHETIC_RULE_SET_ID = "00000000-0000-0000-0000-000000000101"
+SYNTHETIC_DEMO_PASSWORD = "DemoPass!2026"
 
 SYNTHETIC_RULES_JSON = {
     "label": "SYNTHETIC SAMPLE RULE — Not a real insurer policy",
@@ -111,9 +113,19 @@ def seed_synthetic_data(db: Session) -> None:
     """Idempotently populate synthetic hospital, staff, rules, patients, and cataract cases."""
     existing = db.scalar(select(Hospital).where(Hospital.id == SYNTHETIC_HOSPITAL_ID))
     if existing is not None:
+        # Upgrade legacy Milestone 1 placeholder hashes safely to scrypt hashes.
+        legacy_users = list(
+            db.scalars(select(User).where(User.password_hash == "synthetic-dev-only")).all()
+        )
+        if legacy_users:
+            demo_hash = hash_password(SYNTHETIC_DEMO_PASSWORD)
+            for user in legacy_users:
+                user.password_hash = demo_hash
+            db.commit()
         return
 
     now = utc_now()
+    demo_hash = hash_password(SYNTHETIC_DEMO_PASSWORD)
 
     hospital = Hospital(
         id=SYNTHETIC_HOSPITAL_ID,
@@ -131,7 +143,7 @@ def seed_synthetic_data(db: Session) -> None:
             name="Riya Kapoor",
             email="riya.kapoor@synthetic-hospital.local",
             role="desk_executive",
-            password_hash="synthetic-dev-only",
+            password_hash=demo_hash,
         ),
         User(
             id="00000000-0000-0000-0000-000000000012",
@@ -139,7 +151,7 @@ def seed_synthetic_data(db: Session) -> None:
             name="Arjun Menon",
             email="arjun.menon@synthetic-hospital.local",
             role="supervisor",
-            password_hash="synthetic-dev-only",
+            password_hash=demo_hash,
         ),
         User(
             id="00000000-0000-0000-0000-000000000013",
@@ -147,7 +159,7 @@ def seed_synthetic_data(db: Session) -> None:
             name="Priya Nair",
             email="priya.nair@synthetic-hospital.local",
             role="staff",
-            password_hash="synthetic-dev-only",
+            password_hash=demo_hash,
         ),
         User(
             id="00000000-0000-0000-0000-000000000014",
@@ -155,7 +167,7 @@ def seed_synthetic_data(db: Session) -> None:
             name="Vikram Joshi",
             email="vikram.joshi@synthetic-hospital.local",
             role="admin",
-            password_hash="synthetic-dev-only",
+            password_hash=demo_hash,
         ),
     ]
     db.add_all(users)
