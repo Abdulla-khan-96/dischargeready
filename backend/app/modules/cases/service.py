@@ -6,9 +6,11 @@ from app.models.entities import (
     Case,
     ChecklistItem,
     ExtractedField,
+    InsurerQuery,
     Patient,
     RuleSet,
     StatusEvent,
+    Submission,
     User,
 )
 from app.modules.cases.state_machine import (
@@ -28,9 +30,11 @@ from app.schemas.tracker import (
     CreateCaseIn,
     DocumentOut,
     ExtractedFieldOut,
+    InsurerQueryOut,
     PatientOut,
     RuleFindingOut,
     StatusEventOut,
+    SubmissionOut,
     TimersOut,
     UpdateCaseIn,
     UpdateChecklistItemIn,
@@ -96,6 +100,25 @@ def serialize_extracted_field(field: ExtractedField) -> ExtractedFieldOut:
     )
 
 
+def serialize_submission(sub: Submission) -> SubmissionOut:
+    return SubmissionOut(
+        id=sub.id,
+        case_id=sub.case_id,
+        rule_set_id=sub.rule_set_id,
+        rule_set_version=sub.rule_set.version if sub.rule_set else "unknown",
+        submission_type=sub.submission_type,
+        status=sub.status,
+        draft_text=sub.draft_text,
+        sources_json=sub.sources_json,
+        approved_by=sub.approved_by,
+        approved_at=sub.approved_at,
+        connector_key=sub.connector_key,
+        external_ref=sub.external_ref,
+        sent_at=sub.sent_at,
+        created_at=sub.created_at,
+    )
+
+
 def serialize_case_detail(
     case: Case,
     *,
@@ -132,6 +155,8 @@ def serialize_case_detail(
             )
             for f in findings
         ],
+        submissions=[serialize_submission(s) for s in case.submissions],
+        insurer_queries=[InsurerQueryOut.model_validate(q) for q in case.insurer_queries],
         status_events=[
             StatusEventOut(
                 id=ev.id,
@@ -149,12 +174,15 @@ def serialize_case_detail(
 
 def list_cases_for_hospital(
     db: Session,
+    *,
+    hospital_id: str,
     status: str | None = None,
     owner_id: str | None = None,
     missing_only: bool = False,
 ) -> list[CaseSummaryOut]:
     stmt = (
         select(Case)
+        .where(Case.hospital_id == hospital_id)
         .options(
             selectinload(Case.patient),
             selectinload(Case.owner),
@@ -174,7 +202,12 @@ def list_cases_for_hospital(
     return summaries
 
 
-def get_case_detail_or_none(db: Session, case_id: str) -> Case | None:
+def get_case_detail_or_none(
+    db: Session,
+    case_id: str,
+    *,
+    hospital_id: str | None = None,
+) -> Case | None:
     stmt = (
         select(Case)
         .where(Case.id == case_id)
@@ -185,26 +218,35 @@ def get_case_detail_or_none(db: Session, case_id: str) -> Case | None:
             selectinload(Case.documents),
             selectinload(Case.checklist_items),
             selectinload(Case.extracted_fields).selectinload(ExtractedField.document),
+            selectinload(Case.submissions).selectinload(Submission.rule_set),
+            selectinload(Case.insurer_queries),
             selectinload(Case.status_events).selectinload(StatusEvent.actor),
         )
     )
+    if hospital_id is not None:
+        stmt = stmt.where(Case.hospital_id == hospital_id)
     return db.scalar(stmt)
 
 
-def create_case(db: Session, payload: CreateCaseIn) -> Case:
-    actor = db.scalar(select(User).where(User.id == payload.actor_id))
+def create_case(db: Session, payload: CreateCaseIn, *, hospital_id: str) -> Case:
+    actor = db.scalar(
+        select(User).where(User.id == payload.actor_id, User.hospital_id == hospital_id)
+    )
     if actor is None:
-        raise ValueError("Invalid actor_id")
+        raise ValueError("Invalid actor_id for hospital")
 
     if payload.owner_id is not None:
         owner = db.scalar(
-            select(User).where(User.id == payload.owner_id, User.hospital_id == actor.hospital_id)
+            select(User).where(User.id == payload.owner_id, User.hospital_id == hospital_id)
         )
         if owner is None:
             raise ValueError("Invalid owner_id for hospital")
 
     rule_set = db.scalar(
-        select(RuleSet).where(RuleSet.hospital_id == actor.hospital_id).limit(1)
+        select(RuleSet)
+        .where(RuleSet.hospital_id == hospital_id, RuleSet.is_active.is_(True))
+        .order_by(RuleSet.created_at.desc())
+        .limit(1)
     )
     if rule_set is None:
         raise ValueError("No rule set configured for hospital")
@@ -214,7 +256,7 @@ def create_case(db: Session, payload: CreateCaseIn) -> Case:
     case_number = f"CASE-SYN-{1001 + existing_count}"
 
     patient = Patient(
-        hospital_id=actor.hospital_id,
+        hospital_id=hospital_id,
         synthetic_mrn=payload.synthetic_mrn.strip(),
         full_name=payload.patient_name.strip(),
         dob=payload.dob.strip(),
@@ -227,7 +269,7 @@ def create_case(db: Session, payload: CreateCaseIn) -> Case:
     sla_due_at = compute_sla_due_at(payload.initial_status, now, rule_set.rules_json)
 
     case = Case(
-        hospital_id=actor.hospital_id,
+        hospital_id=hospital_id,
         patient_id=patient.id,
         owner_id=payload.owner_id or actor.id,
         rule_set_id=rule_set.id,
@@ -246,7 +288,7 @@ def create_case(db: Session, payload: CreateCaseIn) -> Case:
     create_checklist_for_case(db, case, rule_set)
     db.add(
         StatusEvent(
-            hospital_id=actor.hospital_id,
+            hospital_id=hospital_id,
             case_id=case.id,
             from_status=None,
             to_status=payload.initial_status,
@@ -257,7 +299,7 @@ def create_case(db: Session, payload: CreateCaseIn) -> Case:
     )
     db.commit()
 
-    loaded = get_case_detail_or_none(db, case.id)
+    loaded = get_case_detail_or_none(db, case.id, hospital_id=hospital_id)
     assert loaded is not None
     return loaded
 

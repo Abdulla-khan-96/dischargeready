@@ -208,10 +208,11 @@ def test_gemini_provider_rejects_malformed_json_safely() -> None:
 
 
 def test_end_to_end_upload_extract_findings_and_staff_correction(
-    client: TestClient,
+    auth_client: TestClient,
     migrated_session_factory: sessionmaker[Session],
     memory_storage: InMemoryStorageBackend,
 ) -> None:
+    client = auth_client
     users = client.get("/users").json()
     actor_id = users[0]["id"]
     case = [c for c in client.get("/cases").json() if c["case_number"] == "CASE-SYN-1001"][0]
@@ -336,10 +337,11 @@ def test_end_to_end_upload_extract_findings_and_staff_correction(
 
 
 def test_worker_retries_and_graceful_failure_leaves_case_usable(
-    client: TestClient,
+    auth_client: TestClient,
     migrated_session_factory: sessionmaker[Session],
     memory_storage: InMemoryStorageBackend,
 ) -> None:
+    client = auth_client
     users = client.get("/users").json()
     actor_id = users[0]["id"]
     case_id = client.get("/cases").json()[0]["id"]
@@ -398,10 +400,11 @@ def test_worker_retries_and_graceful_failure_leaves_case_usable(
 
 
 def test_clean_case_produces_zero_findings(
-    client: TestClient,
+    auth_client: TestClient,
     migrated_session_factory: sessionmaker[Session],
     memory_storage: InMemoryStorageBackend,
 ) -> None:
+    client = auth_client
     users = client.get("/users").json()
     actor_id = users[0]["id"]
     case = [c for c in client.get("/cases").json() if c["case_number"] == "CASE-SYN-1001"][0]

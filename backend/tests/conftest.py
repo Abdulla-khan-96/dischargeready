@@ -11,7 +11,7 @@ from app.core.config import Settings
 from app.core.database import build_engine, get_db
 from app.core.storage import InMemoryStorageBackend
 from app.main import create_app, get_storage
-from app.seeds.synthetic_data import seed_synthetic_data
+from app.seeds.synthetic_data import SYNTHETIC_DEMO_PASSWORD, seed_synthetic_data
 
 
 @pytest.fixture()
@@ -69,3 +69,18 @@ def client(
 
     with TestClient(app) as test_client:
         yield test_client
+
+
+def auth_headers(client: TestClient, email: str, password: str = SYNTHETIC_DEMO_PASSWORD) -> dict[str, str]:
+    """Authenticate via /auth/login and return Bearer authorization headers."""
+    resp = client.post("/auth/login", json={"email": email, "password": password})
+    assert resp.status_code == 200, resp.text
+    token = resp.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture()
+def auth_client(client: TestClient) -> TestClient:
+    """TestClient pre-configured with a valid synthetic desk_executive bearer token."""
+    client.headers.update(auth_headers(client, "riya.kapoor@synthetic-hospital.local"))
+    return client

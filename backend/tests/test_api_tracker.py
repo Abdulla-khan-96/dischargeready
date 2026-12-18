@@ -16,24 +16,25 @@ def test_seed_is_idempotent(migrated_session_factory: sessionmaker[Session]) -> 
     assert after == 6
 
 
-def test_health_and_seeded_cases(client: TestClient) -> None:
-    assert client.get("/health").json() == {"status": "ok"}
+def test_health_and_seeded_cases(auth_client: TestClient) -> None:
+    assert auth_client.get("/health").json() == {"status": "ok"}
 
-    users = client.get("/users").json()
+    users = auth_client.get("/users").json()
     assert len(users) == 4
 
-    cases = client.get("/cases").json()
+    cases = auth_client.get("/cases").json()
     assert len(cases) == 6
     assert all("status" in c and "missing_count" in c and "timers" in c for c in cases)
 
-    query_cases = client.get("/cases", params={"status": "query_open"}).json()
+    query_cases = auth_client.get("/cases", params={"status": "query_open"}).json()
     assert len(query_cases) == 1
     assert query_cases[0]["timers"]["is_sla_overdue"] is True
 
 
 def test_create_upload_check_and_transition_flow(
-    client: TestClient, memory_storage: InMemoryStorageBackend
+    auth_client: TestClient, memory_storage: InMemoryStorageBackend
 ) -> None:
+    client = auth_client
     users = client.get("/users").json()
     actor_id = users[0]["id"]
 
@@ -113,7 +114,8 @@ def test_create_upload_check_and_transition_flow(
     assert bad_move.status_code == 400
 
 
-def test_upload_rejects_disallowed_mime_and_empty_file(client: TestClient) -> None:
+def test_upload_rejects_disallowed_mime_and_empty_file(auth_client: TestClient) -> None:
+    client = auth_client
     users = client.get("/users").json()
     actor_id = users[0]["id"]
     case_id = client.get("/cases").json()[0]["id"]
