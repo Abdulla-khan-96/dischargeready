@@ -31,6 +31,14 @@ Milestone 2 extraction tracking additions:
 - `extracted_fields`: `status` (`extracted`, `needs_review`, `confirmed`, `corrected`),
   `original_value` (pre-correction snapshot), `reviewed_at`.
 
+Milestones 3–6 additions:
+- `submissions`: `status` (`draft`, `approved`, `sent`), `draft_text`, `sources_json`,
+  `approved_at`, `connector_key`, `external_ref` (simulated receipt from mock connector).
+- `insurer_queries`: `status` (`open`, `drafted`, `approved`, `replied`), `draft_sources_json`,
+  `approved_at`.
+- `rule_sets`: `is_active`, `connector_key`.
+- Note: `audit_events` is append-only (no update/delete API endpoints).
+
 Case states: `admitted`, `preauth_preparing`, `preauth_submitted`, `preauth_decided`,
 `discharge_ordered`, `discharge_preparing`, `discharge_submitted`, `query_open`, `authorised`,
 `denied`, `discharged`. Store a timestamp and actor for every change.
@@ -48,15 +56,20 @@ Case states: `admitted`, `preauth_preparing`, `preauth_submitted`, `preauth_deci
 ## API
 
 - `GET /health`
-- `GET /users` (Milestone 1 staff roster for owner assignment and actor selection prior to Milestone 4 auth/RBAC)
-- `POST /cases`, `GET /cases`, `GET /cases/{id}`, `PATCH /cases/{id}` (update owner and/or transition status with `actor_id` and optional note)
+- `POST /auth/login`, `GET /auth/me` (HMAC-SHA256 signed token, `scrypt` hashed passwords)
+- `GET /users` (hospital-scoped active staff roster)
+- `POST /cases`, `GET /cases`, `GET /cases/{id}`, `PATCH /cases/{id}` (update owner and/or transition status)
 - `POST /cases/{id}/documents`, `GET /cases/{id}/documents/{doc_id}/url` (short-lived file link),
   `POST /cases/{id}/documents/{doc_id}/extract` (enqueue idempotent extraction retry/re-run)
 - `POST /cases/{id}/checks` (re-evaluates checklist items and deterministic field/rule findings; returns `{checklist_items, findings}`), `PATCH /cases/{id}/checklist-items/{item_id}` (manual checklist completion)
 - `PATCH /cases/{id}/fields/{field_id}` (staff confirm/correct an extracted value; preserves `original_value` and appends an `audit_events` row)
-- `POST /cases/{id}/drafts`
-- `POST /cases/{id}/submissions`
-- `GET /reports/delays`
+- `POST /cases/{id}/drafts` (draft submission pack with source references and rule version)
+- `POST /cases/{id}/submissions`, `PATCH /cases/{id}/submissions/{submission_id}` (edit, explicitly approve, and mark sent via mock connector)
+- `POST /cases/{id}/queries`, `POST /cases/{id}/queries/{query_id}/draft`, `PATCH /cases/{id}/queries/{query_id}` (untrusted insurer query intake, source-linked reply draft, edit, approve, mark replied)
+- `GET /audit-events` (append-only audit log for supervisor/admin, tenant-scoped)
+- `GET /rule-sets`, `POST /rule-sets` (versioned rule sets per hospital; admin creates new versions)
+- `GET /admin/hospitals`, `POST /admin/hospitals` (admin onboarding of additional isolated hospitals by config)
+- `GET /reports/delays` (stage durations, delay causes, SLA breaches, owner workload; supervisor/admin)
 
 ## Security and privacy
 

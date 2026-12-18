@@ -26,6 +26,10 @@ class Settings:
     ai_timeout_seconds: int = 60
     extraction_confidence_threshold: float = 0.80
     job_max_attempts: int = 3
+    auth_secret: str = "dev-only-insecure-secret-change-in-env"
+    auth_token_ttl_seconds: int = 8 * 3600
+    allow_demo_login: bool = True
+    gemini_est_cost_per_case_usd: float = 0.004
 
 
 def get_settings() -> Settings:
@@ -54,4 +58,10 @@ def get_settings() -> Settings:
             os.environ.get("EXTRACTION_CONFIDENCE_THRESHOLD", "0.80")
         ),
         job_max_attempts=int(os.environ.get("JOB_MAX_ATTEMPTS", "3")),
+        auth_secret=os.environ.get("AUTH_SECRET", "dev-only-insecure-secret-change-in-env"),
+        auth_token_ttl_seconds=int(os.environ.get("AUTH_TOKEN_TTL_SECONDS", str(8 * 3600))),
+        allow_demo_login=os.environ.get("ALLOW_DEMO_LOGIN", "true").strip().lower() == "true",
+        gemini_est_cost_per_case_usd=float(
+            os.environ.get("GEMINI_EST_COST_PER_CASE_USD", "0.004")
+        ),
     )

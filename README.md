@@ -22,9 +22,15 @@ From the repository root (`c:\khan\medic`):
 (Or manually: `Copy-Item .env.example .env` once, then `docker compose up --build`.)
 
 Once running:
-- **Tracker UI**: http://localhost:5173
+- **DischargeReady UI**: http://localhost:5173 (synthetic local-dev login: click any seeded account chip, password `DemoPass!2026`)
 - **FastAPI Docs (Swagger)**: http://localhost:8000/docs
 - **MinIO Console (S3 storage UI)**: http://localhost:9001
+
+Run the repeatable 55-case synthetic evaluation suite:
+```powershell
+cd backend
+python -m app.evaluation.runner
+```
 
 To stop everything (keeping your database and uploaded files):
 ```powershell

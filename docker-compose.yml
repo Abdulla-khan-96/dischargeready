@@ -45,7 +45,12 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       AI_PROVIDER: ${AI_PROVIDER:-mock}
       AI_MODEL: ${AI_MODEL:-gemini-2.5-flash}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-60}
       EXTRACTION_CONFIDENCE_THRESHOLD: ${EXTRACTION_CONFIDENCE_THRESHOLD:-0.80}
+      AUTH_SECRET: ${AUTH_SECRET:-dev-only-insecure-secret-change-in-env}
+      AUTH_TOKEN_TTL_SECONDS: ${AUTH_TOKEN_TTL_SECONDS:-28800}
+      ALLOW_DEMO_LOGIN: ${ALLOW_DEMO_LOGIN:-true}
     command: >
       sh -c "alembic upgrade head && python -m app.seeds.synthetic_data && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     ports:

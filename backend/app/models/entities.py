@@ -73,6 +73,15 @@ class RuleSet(Base):
     procedure_name: Mapped[str] = mapped_column(String(200), nullable=False)
     version: Mapped[str] = mapped_column(String(32), nullable=False)
     is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="1"
+    )
+    connector_key: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="mock_insurer_a",
+        server_default="mock_insurer_a",
+    )
     rules_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
@@ -116,6 +125,12 @@ class Case(Base):
         "ExtractedField",
         back_populates="case",
         order_by="ExtractedField.field_name, ExtractedField.created_at",
+    )
+    submissions: Mapped[list["Submission"]] = relationship(
+        "Submission", back_populates="case", order_by="Submission.created_at.desc()"
+    )
+    insurer_queries: Mapped[list["InsurerQuery"]] = relationship(
+        "InsurerQuery", back_populates="case", order_by="InsurerQuery.received_at.desc()"
     )
     status_events: Mapped[list["StatusEvent"]] = relationship(
         "StatusEvent", back_populates="case", order_by="StatusEvent.changed_at.desc()"
@@ -232,13 +247,29 @@ class Submission(Base):
     case_id: Mapped[str] = mapped_column(String(36), ForeignKey("cases.id"), nullable=False, index=True)
     rule_set_id: Mapped[str] = mapped_column(String(36), ForeignKey("rule_sets.id"), nullable=False)
     submission_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="draft", server_default="draft"
+    )
+    draft_text: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    sources_json: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     approved_by: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    connector_key: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="mock_insurer_a",
+        server_default="mock_insurer_a",
+    )
+    external_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
     )
+
+    case: Mapped[Case] = relationship("Case", back_populates="submissions")
+    rule_set: Mapped[RuleSet] = relationship("RuleSet")
 
 
 class InsurerQuery(Base):
@@ -250,14 +281,21 @@ class InsurerQuery(Base):
     )
     case_id: Mapped[str] = mapped_column(String(36), ForeignKey("cases.id"), nullable=False, index=True)
     query_text: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="open", server_default="open"
+    )
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     draft_reply: Mapped[str | None] = mapped_column(Text, nullable=True)
+    draft_sources_json: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     approved_by: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     replied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
     )
+
+    case: Mapped[Case] = relationship("Case", back_populates="insurer_queries")
 
 
 class Job(Base):
