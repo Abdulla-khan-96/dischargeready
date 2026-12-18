@@ -41,9 +41,11 @@ Case states: `admitted`, `preauth_preparing`, `preauth_submitted`, `preauth_deci
 
 ## API
 
-- `POST /cases`, `GET /cases`, `GET /cases/{id}`
-- `POST /cases/{id}/documents`
-- `POST /cases/{id}/checks`
+- `GET /health`
+- `GET /users` (Milestone 1 staff roster for owner assignment and actor selection prior to Milestone 4 auth/RBAC)
+- `POST /cases`, `GET /cases`, `GET /cases/{id}`, `PATCH /cases/{id}` (update owner and/or transition status with `actor_id` and optional note)
+- `POST /cases/{id}/documents`, `GET /cases/{id}/documents/{doc_id}/url` (short-lived file link)
+- `POST /cases/{id}/checks`, `PATCH /cases/{id}/checklist-items/{item_id}` (manual checklist completion)
 - `PATCH /cases/{id}/fields/{field_id}`
 - `POST /cases/{id}/drafts`
 - `POST /cases/{id}/submissions`
