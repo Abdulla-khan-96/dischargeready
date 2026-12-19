@@ -274,3 +274,17 @@ def test_55_case_synthetic_evaluation_meets_prd_targets() -> None:
     assert metrics.extraction_accuracy >= 0.99
     assert metrics.error_detection_recall >= 0.90
     assert metrics.false_alarm_rate < 0.10
+
+
+def test_cors_allows_private_network_preflight(client: TestClient) -> None:
+    resp = client.options(
+        "/auth/login",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+            "Access-Control-Request-Private-Network": "true",
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.headers.get("access-control-allow-private-network") == "true"

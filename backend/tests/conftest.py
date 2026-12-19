@@ -45,7 +45,11 @@ def client(
     migrated_session_factory: sessionmaker[Session],
     memory_storage: InMemoryStorageBackend,
     test_db_url: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[TestClient, None, None]:
+    # Keep automated API tests hermetic and never leak real .env AI credentials.
+    monkeypatch.setenv("AI_PROVIDER", "mock")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
     settings = Settings(
         database_url=test_db_url,
         s3_endpoint_url="http://localhost:9000",
